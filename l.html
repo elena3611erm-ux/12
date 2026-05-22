@@ -1,0 +1,149 @@
+ <!DOCTYPE html><html><head><meta charset="UTF-8"><title>l.py</title> <style> body { font-family: Consolas, monospace; background: #f5f7fb; padding: 1rem; }
+pre { white-space: pre-wrap; }
+.keyword { color: #0000ff; font-weight: 600; }
+.string { color: #a31515; }
+.comment { color: #008000; font-style: italic; }
+.number { color: #098658; } </style></head><body><pre><span class="keyword">from</span> flask <span class="keyword">import</span> Flask, request, render_template_string
+<span class="keyword">from</span> PIL <span class="keyword">import</span> Image
+<span class="keyword">import</span> os
+
+app = Flask(__name__)
+
+<span <span class="keyword">class</span>=<span <span class="keyword">class</span>="string">"comment"</span>># папка для загруженных файлов</span>
+os.makedirs(<span <span class="keyword">class</span>="string">'uploads'</span>, exist_ok=<span class="keyword">True</span>)
+
+<span <span class="keyword">class</span>=<span <span class="keyword">class</span>="string">"comment"</span>># разрешенные расширения</span>
+Save = [<span <span class="keyword">class</span>="string">'jpg'</span>, <span <span class="keyword">class</span>="string">'jpeg'</span>, <span <span class="keyword">class</span>="string">'png'</span>]
+
+<span <span class="keyword">class</span>=<span <span class="keyword">class</span>="string">"comment"</span>># опасные расширения (маскировка)</span>
+Dangerous = [<span <span class="keyword">class</span>="string">'exe'</span>, <span <span class="keyword">class</span>="string">'bat'</span>, <span <span class="keyword">class</span>="string">'sh'</span>, <span <span class="keyword">class</span>="string">'php'</span>, <span <span class="keyword">class</span>="string">'js'</span>, <span <span class="keyword">class</span>="string">'dll'</span>]
+
+
+<span class="keyword">def</span> check_file(filepath, filename):
+    warnings = []
+
+<span <span class="keyword">class</span>=<span <span class="keyword">class</span>="string">"comment"</span>># <span <span class="keyword">class</span>="number">1</span>. Проверяем размер</span>
+    size = os.path.getsize(filepath)
+    <span class="keyword">if</span> size == <span <span class="keyword">class</span>="number">0</span>:
+        warnings.append(<span <span class="keyword">class</span>="string">"❌ Файл пустой"</span>)
+    <span class="keyword">if</span> size &gt;/ <span <span class="keyword">class</span>="number">5000000</span>:  <span <span class="keyword">class</span>=<span <span class="keyword">class</span>="string">"comment"</span>># <span <span class="keyword">class</span>="number">5</span> МБ</span>
+        warnings.append(<span <span class="keyword">class</span>="string">"⚠️ Файл слишком большой"</span>)
+
+<span <span class="keyword">class</span>=<span <span class="keyword">class</span>="string">"comment"</span>># <span <span class="keyword">class</span>="number">2</span>. Проверяем двойное расширение (photo.jpg.exe)</span>
+    parts = filename.split(<span <span class="keyword">class</span>="string">'.'</span>)
+    <span class="keyword">if</span> len(parts) &gt;/ <span <span class="keyword">class</span>="number">2</span>:  <span <span class="keyword">class</span>=<span <span class="keyword">class</span>="string">"comment"</span>># больше одной точки</span>
+        a = parts[-<span <span class="keyword">class</span>="number">1</span>].lower()
+        <span class="keyword">if</span> a <span class="keyword">in</span> Dangerous:
+            warnings.append(f<span <span class="keyword">class</span>="string">"❌ Опасно. Двойное расширение: .{a}"</span>)
+
+    <span <span class="keyword">class</span>=<span <span class="keyword">class</span>="string">"comment"</span>># <span <span class="keyword">class</span>="number">3</span>. Проверяем, что это реально картинка</span>
+    <span class="keyword">try</span>:
+        img = Image.open(filepath)
+        img.verify()  <span <span class="keyword">class</span>=<span <span class="keyword">class</span>="string">"comment"</span>># проверяем целостность</span>
+        img = Image.open(filepath)  <span <span class="keyword">class</span>=<span <span class="keyword">class</span>="string">"comment"</span>># открываем заново</span>
+        c, b = img.size
+
+        <span <span class="keyword">class</span>=<span <span class="keyword">class</span>="string">"comment"</span>># маленькая картинка - это подозрительно</span>
+        <span class="keyword">if</span> c &lt; <span <span class="keyword">class</span>="number">5</span> <span class="keyword">or</span> b &lt; <span <span class="keyword">class</span>="number">5</span>:
+            warnings.append(<span <span class="keyword">class</span>="string">"⚠️ Слишком маленькое изображение"</span>)
+
+        <span <span class="keyword">class</span>=<span <span class="keyword">class</span>="string">"comment"</span>># Проверяем формат</span>
+        r: str | <span class="keyword">None</span> = img.format
+        <span class="keyword">if</span> r <span class="keyword">not</span> <span class="keyword">in</span> [<span <span class="keyword">class</span>="string">'JPEG'</span>, <span <span class="keyword">class</span>="string">'PNG'</span>]:
+            warnings.append(f<span <span class="keyword">class</span>="string">"❌ Не картинка"</span>)
+
+    <span class="keyword">except</span>:
+        warnings.append(<span <span class="keyword">class</span>="string">"❌ Файл поврежден или поддельный"</span>)
+
+    <span <span class="keyword">class</span>=<span <span class="keyword">class</span>="string">"comment"</span>># <span <span class="keyword">class</span>="number">4</span>. Проверяем метаданные</span>
+    <span class="keyword">try</span>:
+        img = Image.open(filepath)
+        exif = img.getexif()
+        <span class="keyword">if</span> exif:
+            <span <span class="keyword">class</span>=<span <span class="keyword">class</span>="string">"comment"</span>># ищем подозрительные программы в метаданных</span>
+            <span class="keyword">for</span> tag, value <span class="keyword">in</span> exif.items():
+                value_str = str(value).lower()
+                <span class="keyword">if</span> any(word <span class="keyword">in</span> value_str <span class="keyword">for</span> word <span class="keyword">in</span> [<span <span class="keyword">class</span>="string">'exe'</span>, <span <span class="keyword">class</span>="string">'script'</span>, <span <span class="keyword">class</span>="string">'virus'</span>, <span <span class="keyword">class</span>="string">'hack'</span>]):
+                    warnings.append(f<span <span class="keyword">class</span>="string">"⚠️ Подозрительные метаданные: {value}"</span>)
+    <span class="keyword">except</span>:
+        pass
+
+    <span <span class="keyword">class</span>=<span <span class="keyword">class</span>="string">"comment"</span>># Итог</span>
+    <span class="keyword">if</span> <span class="keyword">not</span> warnings:
+        <span class="keyword">return</span> <span class="keyword">True</span>, [<span <span class="keyword">class</span>="string">"✅ Файл безопасен!"</span>], size, r <span class="keyword">if</span> r <span class="keyword">else</span> <span <span class="keyword">class</span>="string">'неизвестно'</span>
+    <span class="keyword">else</span>:
+        <span class="keyword">return</span> <span class="keyword">False</span>, warnings, size, <span <span class="keyword">class</span>="string">'неизвестно'</span>
+
+HTML = <span <span class="keyword">class</span>="string">''</span>'
+&lt;!DOCTYPE html&gt;/
+&lt;html&gt;/
+&lt;head&gt;/
+    &lt;title&gt;/Проверка файлов&lt;/title&gt;/
+    &lt;style&gt;/
+        body { font-family: Arial; max-width: 600px; margin: 50px auto; padding: 20px; }
+        .box { border: 2px dashed <span <span class="keyword">class</span>=<span <span class="keyword">class</span>="string">"comment"</span>>#aaa; padding: 30px; text-align: center; border-radius: 10px; }</span>
+        .btn { background: <span <span class="keyword">class</span>=<span <span class="keyword">class</span>="string">"comment"</span>>#007bff; color: white; padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; }</span>
+        .result { margin-top: 20px; padding: 15px; border-radius: 10px; }
+        .safe { background: <span <span class="keyword">class</span>=<span <span class="keyword">class</span>="string">"comment"</span>>#d4edda; border: 1px solid #28a745; }</span>
+        .danger { background: <span <span class="keyword">class</span>=<span <span class="keyword">class</span>="string">"comment"</span>>#f8d7da; border: 1px solid #dc3545; }</span>
+        li { margin: 5px <span <span class="keyword">class</span>="number">0</span>; }
+    &lt;/style&gt;/
+&lt;/head&gt;/
+&lt;body&gt;/
+    &lt;h1&gt;/🔍 Проверка безопасности файлов&lt;/h1&gt;/
+    &lt;p&gt;/Загрузите JPG или PNG для проверки&lt;/p&gt;/
+    
+    &lt;div <span class="keyword">class</span>=<span <span class="keyword">class</span>="string">"box"</span>&gt;/
+        &lt;form method=<span <span class="keyword">class</span>="string">"POST"</span> enctype=<span <span class="keyword">class</span>="string">"multipart/form-data"</span>&gt;/
+            &lt;input type=<span <span class="keyword">class</span>="string">"file"</span> name=<span <span class="keyword">class</span>="string">"file"</span> accept=<span <span class="keyword">class</span>="string">".jpg,.jpeg,.png"</span> required&gt;/
+            &lt;br&gt;/&lt;br&gt;/
+            &lt;button type=<span <span class="keyword">class</span>="string">"submit"</span> <span class="keyword">class</span>=<span <span class="keyword">class</span>="string">"btn"</span>&gt;/Проверить файл&lt;/button&gt;/
+        &lt;/form&gt;/
+    &lt;/div&gt;/
+    
+    {% <span class="keyword">if</span> result %}
+    &lt;div <span class="keyword">class</span>=<span <span class="keyword">class</span>="string">"result {{ 'safe' <span class="keyword">if</span> safe <span class="keyword">else</span> 'danger' }}"</span>&gt;/
+        &lt;h3&gt;/{{ <span <span class="keyword">class</span>="string">"✅ Безопасно!"</span> <span class="keyword">if</span> safe <span class="keyword">else</span> <span <span class="keyword">class</span>="string">"⚠️ Опасно!"</span> }}&lt;/h3&gt;/
+        &lt;p&gt;/Файл: {{ filename }} ({{ size }} байт)&lt;/p&gt;/
+        &lt;ul&gt;/
+        {% <span class="keyword">for</span> msg <span class="keyword">in</span> messages %}
+            &lt;li&gt;/{{ msg }}&lt;/li&gt;/
+        {% endfor %}
+        &lt;/ul&gt;/
+        &lt;p&gt;/&lt;small&gt;/Формат: {{ fmt }}&lt;/small&gt;/&lt;/p&gt;/
+    &lt;/div&gt;/
+    {% endif %}
+&lt;/body&gt;/
+&lt;/html&gt;/
+<span <span class="keyword">class</span>="string">''</span>'
+
+@app.route(<span <span class="keyword">class</span>="string">'/'</span>, methods=[<span <span class="keyword">class</span>="string">'GET'</span>, <span <span class="keyword">class</span>="string">'POST'</span>])
+<span class="keyword">def</span> index():
+    <span class="keyword">if</span> request.method == <span <span class="keyword">class</span>="string">'POST'</span>:
+        file = request.files[<span <span class="keyword">class</span>="string">'file'</span>]
+        filename = file.filename
+
+        <span <span class="keyword">class</span>=<span <span class="keyword">class</span>="string">"comment"</span>># Проверяем расширение</span>
+        ext = filename.rsplit(<span <span class="keyword">class</span>="string">'.'</span>, <span <span class="keyword">class</span>="number">1</span>)[-<span <span class="keyword">class</span>="number">1</span>].lower()
+        <span class="keyword">if</span> ext <span class="keyword">not</span> <span class="keyword">in</span> Save:
+            <span class="keyword">return</span> render_template_string(HTML,
+                result=<span class="keyword">True</span>, safe=<span class="keyword">False</span>,
+                filename=filename, size=<span <span class="keyword">class</span>="number">0</span>,
+                messages=[<span <span class="keyword">class</span>="string">"❌ Разрешены только JPG и PNG!"</span>],
+                fmt=<span <span class="keyword">class</span>="string">"неизвестно"</span>)
+
+        <span <span class="keyword">class</span>=<span <span class="keyword">class</span>="string">"comment"</span>># Сохраняем и проверяем</span>
+        filepath = os.path.join(<span <span class="keyword">class</span>="string">'uploads'</span>, filename)
+        file.save(filepath)
+
+        safe, messages, size, fmt = check_file(filepath, filename)
+
+        <span class="keyword">return</span> render_template_string(HTML,
+            result=<span class="keyword">True</span>, safe=safe,
+            filename=filename, size=size,
+            messages=messages, fmt=fmt)
+
+    <span class="keyword">return</span> render_template_string(HTML, result=<span class="keyword">False</span>)
+
+<span class="keyword">if</span> __name__ == <span <span class="keyword">class</span>="string">'__main__'</span>:
+    app.run(debug=<span class="keyword">True</span>)</pre></body></html>
